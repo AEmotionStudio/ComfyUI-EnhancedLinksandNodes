@@ -180,6 +180,9 @@ let crowded = false;
 /** Native's renderLink, or what another extension put in its place before ours. */
 let original: (this: Canvas, ...args: RenderLink) => void;
 
+/** The canvas frame the pass state is open on; -1 until a pass opens, so a starved pass opens lazily. */
+let passFrame = -1;
+
 /**
  * A pass with glows that drew more bases than this is too slow to repeat while the view or the graph moves: Chromium
  * spends about 0.8 ms of each frame on a base's glow and halo, with or without a GPU, and does it outside JavaScript.
@@ -998,6 +1001,7 @@ export function installLinks(): void {
 
     proto.drawConnections = function (this: Canvas, ...args: Parameters<Canvas['drawConnections']>) {
         begin(this, args[0]);
+        passFrame = this.frame;
         try {
             return drawConnections.apply(this, args);
         } finally {
@@ -1007,6 +1011,15 @@ export function installLinks(): void {
 
     proto.renderLink = function (this: Canvas, ...args: RenderLink) {
         const [ctx, a, b, link, skipBorder, flow, color, startDir, endDir, extras] = args;
+        // An instance-level shadow of drawConnections (an own property another extension put on the canvas, as the
+        // H3 guide does) starves the wrapper above, leaving pass.ctx undefined, and every call below falls back to
+        // native. The first renderLink of a new frame then opens the pass itself, closing the previous one first;
+        // on the normal path frame === passFrame and this never fires.
+        if (this.frame !== passFrame) {
+            if (pass.ctx !== undefined) end(this);
+            begin(this, ctx);
+            passFrame = this.frame;
+        }
         pass.calls++;
         // Native draws the calls outside our pass or on another context, KJNodes' virtual links (no link) and the
         // flash of a triggered link (skip_border and flow).
