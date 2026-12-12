@@ -5232,6 +5232,7 @@ const pass = {
 };
 let crowded = false;
 let original;
+let passFrame = -1;
 const BUSY = 12;
 const SETTLE_MS = 150;
 const glows = { bases: 0, due: false, scale: 0, x: 0, y: 0, timer: 0 };
@@ -5852,6 +5853,7 @@ function installLinks() {
   steps$1.wires = stepWires;
   proto.drawConnections = function(...args) {
     begin(this, args[0]);
+    passFrame = this.frame;
     try {
       return drawConnections.apply(this, args);
     } finally {
@@ -5860,6 +5862,11 @@ function installLinks() {
   };
   proto.renderLink = function(...args) {
     const [ctx, a, b, link2, skipBorder, flow, color, startDir, endDir, extras] = args;
+    if (this.frame !== passFrame) {
+      if (pass.ctx !== void 0) end(this);
+      begin(this, ctx);
+      passFrame = this.frame;
+    }
     pass.calls++;
     if (ctx !== pass.ctx || !link2 || skipBorder && flow) return original.apply(this, args);
     const disabled = Boolean(extras?.disabled);
@@ -9265,4 +9272,4 @@ export {
   keyName as y,
   savedEarly as z
 };
-//# sourceMappingURL=menus-tZZ10UH5.js.map
+//# sourceMappingURL=menus-CnLWKk7v.js.map
